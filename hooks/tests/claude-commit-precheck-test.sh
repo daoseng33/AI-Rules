@@ -64,6 +64,10 @@ allows() {
   fi
 }
 
+# The commit-msg hook as scripts/install-macos.sh installs it; the pre-check
+# only checks where git would run it.
+git config --global hook.ai-rules-verified.event commit-msg
+git config --global hook.ai-rules-verified.command true
 git init -q "${WORK_DIR}/repo"
 git -C "${WORK_DIR}/repo" commit -q --allow-empty -m "root"
 mkdir -p "${WORK_DIR}/elsewhere"
@@ -125,6 +129,13 @@ echo theirs >"${WORK_DIR}/repo/MERGE_MSG"
 touch "${WORK_DIR}/repo/.git/MERGE_HEAD"
 allows "during a merge" "git commit -m 'Merge branch side'"
 rm "${WORK_DIR}/repo/.git/MERGE_HEAD" "${WORK_DIR}/repo/MERGE_MSG"
+
+git -C "${WORK_DIR}/repo" config hook.ai-rules-verified.enabled false
+allows "a repo that switched commit-msg off" "git commit -m 'feat: x'"
+git -C "${WORK_DIR}/repo" config --unset hook.ai-rules-verified.enabled
+
+git config --global --remove-section hook.ai-rules-verified
+allows "a machine without the commit-msg hook installed" "git commit -m 'feat: x'"
 
 cases=$((cases + 1))
 status=0

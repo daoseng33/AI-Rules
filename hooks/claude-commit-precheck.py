@@ -35,6 +35,8 @@ COMMIT_MSG_HOOK = Path(__file__).resolve().parent / "commit-msg"
 # (2: bad call, 128: not a repository) is not a verdict on the message.
 REJECTED = 1
 HOOK_TIMEOUT_SECONDS = 10
+# The commit-msg hook's name in git config (scripts/install-macos.sh).
+HOOK_NAME = "ai-rules-verified"
 PLACEHOLDER = "__AI_RULES_HEREDOC_{}__"
 STDIN_PLACEHOLDER = "__AI_RULES_STDIN_{}__"
 
@@ -220,9 +222,29 @@ def parse_git_commit(words: list[str], directory: Path) -> tuple[list[str], Path
     return words[index + 1:], repo_dir
 
 
+def git_config(repo_dir: Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(repo_dir), "config", *args],
+        capture_output=True,
+        text=True,
+        timeout=HOOK_TIMEOUT_SECONDS,
+    )
+    return result.stdout.strip()
+
+
+def commit_msg_runs(repo_dir: Path) -> bool:
+    """Whether git will run the commit-msg hook in this repo: it is installed
+    and not switched off there (README.md, "Commit Hook")."""
+    installed = git_config(repo_dir, "--get", f"hook.{HOOK_NAME}.command") != ""
+    switched_off = git_config(repo_dir, "--bool", "--get", f"hook.{HOOK_NAME}.enabled") == "false"
+    return installed and not switched_off
+
+
 def rejection(commit: Commit) -> str | None:
     """commit-msg's explanation when it rejects the message, else None."""
     if not os.access(COMMIT_MSG_HOOK, os.X_OK) or not commit.repo_dir.is_dir():
+        return None
+    if not commit_msg_runs(commit.repo_dir):
         return None
     with tempfile.NamedTemporaryFile("w", suffix=".COMMIT_EDITMSG", delete=False) as file:
         file.write(commit.message + "\n")

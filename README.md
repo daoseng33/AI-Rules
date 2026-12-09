@@ -172,7 +172,9 @@ It is not a second validator: the rules live only in `commit-msg`, which
 still runs at commit time. The pre-check never changes the command, and lets
 the call through on anything it cannot read exactly: an editor, `-F <file>`,
 `--no-edit`, `--fixup`, `--trailer`, a message with `$` or a backquote, two
-commits in one call, a `pushd` or subshell, or an error of its own.
+commits in one call, a `pushd` or subshell, or an error of its own. It
+checks only where git would run commit-msg: not in a repo that switched it
+off, nor on a machine without it installed.
 
 Not installed by the install scripts, since `~/.claude/settings.json` is
 yours. Register it there under `hooks.PreToolUse`, beside any other Bash
