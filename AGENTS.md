@@ -77,6 +77,11 @@ its domain:
   classify, propagate or handle, what the user sees, recovery, cancellation,
   log privacy, non-fatals, no silent swallowing, failure-path tests; read
   before writing or changing any code that can fail
+- [~/.ai-rules/docs/llm-features.md](~/.ai-rules/docs/llm-features.md) —
+  prompts and model settings as code, structured output, evals as the tests
+  of an LLM feature, cost and latency limits, model changes; read before
+  writing or changing a prompt, model, its parameters, retrieval, or code
+  that calls an LLM
 - [~/.ai-rules/docs/api-keys.md](~/.ai-rules/docs/api-keys.md) — OpenAI and
   Anthropic API keys are in the macOS Keychain or Windows Credential Manager;
   ask before a paid call; read before any task needing one

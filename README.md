@@ -29,6 +29,7 @@ AI-Rules/
 │   ├── error-handling.md
 │   ├── git-conventions.md
 │   ├── image-generation.md
+│   ├── llm-features.md
 │   ├── obsidian-vault.md
 │   └── release-conventions.md
 ├── hooks/
@@ -64,6 +65,7 @@ AI-Rules/
 | `error-handling.md` | Writing code that can fail | Classify errors, handle once, user-facing failures, retry, cancellation, log privacy, non-fatals, no silent swallowing, failure-path tests |
 | `git-conventions.md` | Any commit | Commit prefixes; body as up to 3 `-` bullets; a `Verified:` trailer on every commit saying how it was checked, enforced by the commit hook |
 | `release-conventions.md` | Any release | Tag every release, bump the version on re-release, AI picks the SemVer bump |
+| `llm-features.md` | Writing or changing a prompt, model, its parameters, retrieval, or code that calls an LLM | Prompts and model settings as reviewed code, schema-validated output, evals as the tests of an LLM feature (fixed pass rule, a yes before a paid run), tests with a fake client, cost and latency caps, model switches as the owner's decision |
 | `api-keys.md` | Tasks needing an API key | OpenAI and Anthropic keys come from the macOS Keychain or Windows Credential Manager at runtime, never printed; ask before a paid call |
 | `image-generation.md` | Creating an image | Make images locally first; ask before using a paid image tool |
 | `obsidian-vault.md` | The owner makes a project decision, or reading or writing the vault | Decision-log format, what may be written to the owner's Obsidian vault, git backup around automated writes |
