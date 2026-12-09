@@ -27,3 +27,5 @@ jobs:
         run: git --version
       - name: Run the commit-msg hook tests
         run: hooks/tests/commit-msg-test.sh
+      - name: Run the Claude Code commit pre-check tests
+        run: hooks/tests/claude-commit-precheck-test.sh

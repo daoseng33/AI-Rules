@@ -34,6 +34,9 @@ agent session's commit without a well-formed one and prints the format.
 
 List every one that applies, comma-separated: `Verified: tests, run, review`.
 
+The stamp shares the last block with `Co-Authored-By` and any other trailer,
+with no blank line between them; the hook rejects it anywhere else.
+
 The hook checks that a stamp is there, not that it is true, and some commits
 never reach it. Those are yours to get right:
 
