@@ -33,7 +33,9 @@ AI-Rules/
 │   └── release-conventions.md
 ├── hooks/
 │   ├── commit-msg       Git hook: an agent's commit needs a Verified: trailer
-│   └── tests/           Its test suite
+│   ├── claude-commit-precheck.py
+│   │                    Claude Code hook: runs commit-msg before the commit
+│   └── tests/           Their test suites
 └── scripts/
     ├── get-secret.ps1
     ├── install-macos.sh
@@ -156,6 +158,43 @@ Run its tests with `hooks/tests/commit-msg-test.sh`. They install the hook
 into a throwaway `HOME` and never touch the real git config. CI runs them on
 every pull request and on `main`, on macOS and Ubuntu
 (`.github/workflows/hook-tests.yml`).
+
+### Claude Code commit pre-check
+
+`hooks/claude-commit-precheck.py` is a Claude Code `PreToolUse` hook. When a
+Bash call is a `git commit` whose message it can read exactly from the
+command (`-m`, `--message`, or a quoted heredoc via `-m "$(cat <<'EOF'` or
+`-F -`), it runs `hooks/commit-msg` on that message first and denies the
+call with commit-msg's own explanation. A malformed stamp is then caught
+before a repo's pre-commit hooks (which may run a whole test suite) start.
+
+It is not a second validator: the rules live only in `commit-msg`, which
+still runs at commit time. The pre-check never changes the command, and lets
+the call through on anything it cannot read exactly: an editor, `-F <file>`,
+`--no-edit`, `--fixup`, `--trailer`, a message with `$` or a backquote, two
+commits in one call, a `pushd` or subshell, or an error of its own. It
+checks only where git would run commit-msg: not in a repo that switched it
+off, nor on a machine without it installed.
+
+Not installed by the install scripts, since `~/.claude/settings.json` is
+yours. Register it there under `hooks.PreToolUse`, beside any other Bash
+hook:
+
+```json
+{
+  "matcher": "Bash",
+  "hooks": [
+    {
+      "type": "command",
+      "command": "h=\"$HOME/.ai-rules/hooks/claude-commit-precheck.py\"; [ -x \"$h\" ] || exit 0; \"$h\"",
+      "timeout": 15
+    }
+  ]
+}
+```
+
+Run its tests with `hooks/tests/claude-commit-precheck-test.sh` (CI runs them
+beside the commit-msg suite).
 
 ## Update
 
