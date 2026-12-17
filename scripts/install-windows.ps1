@@ -102,6 +102,20 @@ Write-Host "Installed $ClaudeMd (imports ~/.ai-rules/CLAUDE.md)"
 New-Item -ItemType Directory -Path (Split-Path -Parent $LegacyDocsLink) -Force | Out-Null
 Set-Junction $LegacyDocsLink (Join-Path $RepoDir "docs")
 
+# Claude Code subagents: copies, because file symlinks need admin rights.
+# One file each, so the user's own agents in ~/.claude/agents stay beside them.
+$ClaudeAgentsDir = Join-Path $ClaudeDir "agents"
+New-Item -ItemType Directory -Path $ClaudeAgentsDir -Force | Out-Null
+foreach ($Agent in Get-ChildItem -LiteralPath (Join-Path $RepoDir "agents") -Filter "*.md" -File) {
+    $AgentCopy = Join-Path $ClaudeAgentsDir $Agent.Name
+    $AgentIsCurrent = (Test-Path -LiteralPath $AgentCopy) -and
+        ((Get-FileHash -LiteralPath $AgentCopy).Hash -eq (Get-FileHash -LiteralPath $Agent.FullName).Hash)
+    if (-not $AgentIsCurrent) {
+        Invoke-Replace $AgentCopy { Copy-Item -LiteralPath $Agent.FullName -Destination $AgentCopy }
+    }
+    Write-Host "Installed $AgentCopy (a copy: re-run this script after git pull)"
+}
+
 # 3. Codex: copy
 New-Item -ItemType Directory -Path $CodexDir -Force | Out-Null
 $CodexAgents = Join-Path $CodexDir "AGENTS.md"

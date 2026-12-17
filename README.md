@@ -20,6 +20,7 @@ so the links resolve from any project.
 AI-Rules/
 ├── .github/workflows/   CI: runs the hook tests
 ├── AGENTS.md            Shared entry point: baseline rules + Docs Index
+├── agents/              Claude Code subagents (fable-reviewer: the Code Review step)
 ├── CLAUDE.md            Claude Code entry point: imports AGENTS.md and docs/RTK.md
 ├── docs/                Topic rules, read before working in their domain
 │   ├── RTK.md
@@ -53,7 +54,7 @@ AI-Rules/
 | Rules Organization | The entry file is a map; topic rules live in `docs/`; write rules tool-neutrally; prune a rule when another replaces it or a check enforces it |
 | Corrections Become Checks | Turn a correction into a type, lint rule, test or hook first; prose only when it needs judgment; a bug review missed goes in the project's Review Checklist |
 | Docs Index | Each topic doc and when to read it |
-| Code Review | After any code change, review the diff and apply fixes (Claude Code: `/code-review high --max-findings all --fix`); read the project's `Review Checklist` first |
+| Code Review | After any code change, review the diff and apply fixes (Claude Code: the `fable-reviewer` subagent, Fable at high effort); read the project's `Review Checklist` first |
 | Response Format | Finish with: what changed, files, tests, verification evidence, limitations, next task |
 | Autonomous Execution | Decide and verify yourself; hand off to a human only for decisions, human-only QA, unsafe assumptions, or a check still failing after three fix rounds (details in `docs/autonomous-execution.md`) |
 
@@ -88,6 +89,7 @@ session:
 - `~/.claude/CLAUDE.md` → `CLAUDE.md`
 - `~/.codex/AGENTS.md` → `AGENTS.md`
 - `~/.claude/docs` → `docs/` (legacy path, see History)
+- `~/.claude/agents/<name>.md` → each file in `agents/`
 
 It also writes two keys to the global git config, which install the
 [commit hook](#commit-hook) for every repo on the machine.
@@ -104,7 +106,8 @@ File symlinks need admin rights on Windows, so the script instead:
 - links `~/.ai-rules` (and the legacy `~/.claude/docs`) with directory
   junctions,
 - writes `~/.claude/CLAUDE.md` as a one-line import of `~/.ai-rules/CLAUDE.md`,
-- copies `AGENTS.md` to `~/.codex/AGENTS.md`.
+- copies `AGENTS.md` to `~/.codex/AGENTS.md`,
+- copies each file in `agents/` to `~/.claude/agents/`.
 
 Both scripts back up an existing file or directory as `<name>.bak.<timestamp>`
 before replacing it (an existing link is replaced and its old target printed),

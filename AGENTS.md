@@ -101,12 +101,14 @@ its domain:
 
 After any task that changes code (feature, bug fix, refactor), review the
 diff for correctness bugs and apply the fixes before the final summary —
-Claude Code: run `/code-review high --max-findings all --fix` (the
-`code-review` skill); Codex: review the full diff yourself. In the same pass,
-check the diff yourself for implicit state machines (Explicit State in
-`~/.ai-rules/docs/coding-principles.md`). Skip the review for docs-only
-changes or when the user says not to review; when the user names another
-effort level, use that instead.
+Claude Code: start the `fable-reviewer` subagent (`agents/fable-reviewer.md`,
+Fable at high effort; it reports and never edits). Give it the target and
+the project, not your own conclusions, and never pass it a model. Verify each
+finding, then apply the fixes yourself. Codex: review the full diff yourself.
+In the same pass, check the diff yourself for implicit state machines
+(Explicit State in `~/.ai-rules/docs/coding-principles.md`). Skip the review
+for docs-only changes or when the user says not to review; when the user
+names another effort level, pass it as the subagent's effort instead.
 
 A project keeps what its reviewer must look for under a `Review Checklist`
 heading in its entry rules file (`AGENTS.md` or `CLAUDE.md`). Read it before

@@ -55,6 +55,12 @@ link "${REPO_DIR}" "${RULES_LINK}"
 link "${REPO_DIR}/CLAUDE.md" "${CLAUDE_DIR}/CLAUDE.md"
 link "${REPO_DIR}/AGENTS.md" "${CODEX_DIR}/AGENTS.md"
 link "${REPO_DIR}/docs" "${LEGACY_DOCS_LINK}"
+# Claude Code subagents: one link per file, so the user's own agents in
+# ~/.claude/agents stay beside them.
+for agent in "${REPO_DIR}"/agents/*.md; do
+  [[ -e "${agent}" ]] || continue
+  link "${agent}" "${CLAUDE_DIR}/agents/$(basename "${agent}")"
+done
 
 if [[ -e "${CODEX_DIR}/AGENTS.override.md" ]]; then
   echo "Warning: ${CODEX_DIR}/AGENTS.override.md exists; Codex reads it instead of AGENTS.md." >&2
