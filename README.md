@@ -54,7 +54,7 @@ AI-Rules/
 | Rules Organization | The entry file is a map; topic rules live in `docs/`; write rules tool-neutrally; prune a rule when another replaces it or a check enforces it |
 | Corrections Become Checks | Turn a correction into a type, lint rule, test or hook first; prose only when it needs judgment; a bug review missed goes in the project's Review Checklist |
 | Docs Index | Each topic doc and when to read it |
-| Code Review | After any code change, review the diff and apply fixes (Claude Code: the `fable-reviewer` subagent, Fable at high effort); read the project's `Review Checklist` first |
+| Code Review | After any code change, review the diff and apply fixes (Claude Code: the `fable-reviewer` subagent, Fable at medium effort); read the project's `Review Checklist` first |
 | Response Format | Finish with: what changed, files, tests, verification evidence, limitations, next task |
 | Autonomous Execution | Decide and verify yourself; hand off to a human only for decisions, human-only QA, unsafe assumptions, or a check still failing after three fix rounds (details in `docs/autonomous-execution.md`) |
 

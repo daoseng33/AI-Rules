@@ -102,7 +102,7 @@ its domain:
 After any task that changes code (feature, bug fix, refactor), review the
 diff for correctness bugs and apply the fixes before the final summary —
 Claude Code: start the `fable-reviewer` subagent (`agents/fable-reviewer.md`,
-Fable at high effort; it reports and never edits). Give it the target and
+Fable at medium effort; it reports and never edits). Give it the target and
 the project, not your own conclusions, and never pass it a model. Verify each
 finding, then apply the fixes yourself. Codex: review the full diff yourself.
 In the same pass, check the diff yourself for implicit state machines

@@ -1,8 +1,8 @@
 ---
 name: fable-reviewer
-description: Reviews a code diff for correctness bugs on Fable at high effort and returns findings without editing files. Use it for the Code Review step in AGENTS.md after any task that changes code.
+description: Reviews a code diff for correctness bugs on Fable at medium effort and returns findings without editing files. Use it for the Code Review step in AGENTS.md after any task that changes code.
 model: fable
-effort: high
+effort: medium
 tools: Read, Grep, Glob, Bash
 ---
 
