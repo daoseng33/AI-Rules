@@ -253,7 +253,14 @@ def rejection(commit: Commit) -> str | None:
         result = subprocess.run(
             [str(COMMIT_MSG_HOOK), path],
             cwd=commit.repo_dir,
-            env={**os.environ, "CLAUDECODE": os.environ.get("CLAUDECODE") or "1"},
+            # AI_RULES_PRECHECK: the index here may not be the one the
+            # command commits, so commit-msg leaves its staged-file checks to
+            # the real commit.
+            env={
+                **os.environ,
+                "CLAUDECODE": os.environ.get("CLAUDECODE") or "1",
+                "AI_RULES_PRECHECK": "1",
+            },
             capture_output=True,
             text=True,
             timeout=HOOK_TIMEOUT_SECONDS,

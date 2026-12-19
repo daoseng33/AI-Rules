@@ -37,10 +37,12 @@ fail() {
 
 # The session running this suite may itself be an agent session, so every case
 # sets or clears the markers explicitly.
-as_agent() { env AI_AGENT="test-agent" CLAUDECODE="1" "$@"; }
+as_agent() { env -u AI_RULES_PRECHECK AI_AGENT="test-agent" CLAUDECODE="1" "$@"; }
 as_human() { env -u AI_AGENT -u CLAUDECODE "$@"; }
 with_only_ai_agent() { env -u CLAUDECODE AI_AGENT="test-agent" "$@"; }
 with_only_claudecode() { env -u AI_AGENT CLAUDECODE="1" "$@"; }
+# How hooks/claude-commit-precheck.py runs commit-msg before the commit.
+as_precheck() { env AI_AGENT="test-agent" CLAUDECODE="1" AI_RULES_PRECHECK="1" "$@"; }
 
 # commit <who> <message> [git commit args...]: stages a new change and commits
 # it with the message. Sets `status` and `output` (stdout and stderr).
@@ -141,6 +143,166 @@ blocks "two stamps" "more than one" as_agent $'feat: n\n\nVerified: tests\nVerif
 blocks "a trailing comma" "ends with a comma" as_agent $'feat: s\n\nVerified: tests,'
 blocks "a leading comma" "is not one of" as_agent $'feat: s\n\nVerified: , tests'
 blocks "a stamp under the bullets with no blank line" "after a blank line" as_agent $'feat: t\n\n- one\n- two\n- three\nVerified: tests'
+
+# --- A change to what people see needs run -----------------------------------
+
+# commit_file <who> <path> <content> <message> [git commit args...]: like
+# commit, but writes <content> to <path>, or deletes <path> when <content> is
+# empty. A blocked commit leaves the tree as it was.
+commit_file() {
+  local who="$1" path="$2" content="$3" message="$4"
+  shift 4
+  if [[ -n "${content}" ]]; then
+    mkdir -p "$(dirname "${path}")"
+    printf '%s\n' "${content}" >"${path}"
+  else
+    rm -f "${path}"
+  fi
+  git add -A
+  printf '%s\n' "${message}" >"${WORK_DIR}/message"
+  status=0
+  output="$("${who}" git commit -q -F "${WORK_DIR}/message" "$@" 2>&1)" || status=$?
+  if [[ "${status}" -ne 0 ]]; then
+    git reset -q --hard
+    git clean -fdq
+  fi
+}
+
+file_passes() {
+  local name="$1"
+  shift
+  cases=$((cases + 1))
+  commit_file "$@"
+  [[ "${status}" -eq 0 ]] || fail "${name}: expected the commit to pass" "${output}"
+}
+
+file_blocks() {
+  local name="$1" expected="$2"
+  shift 2
+  cases=$((cases + 1))
+  commit_file "$@"
+  if [[ "${status}" -eq 0 ]]; then
+    fail "${name}: expected the commit to be blocked"
+  elif [[ "${output}" != *"${expected}"* ]]; then
+    fail "${name}: expected the message to contain '${expected}'" "${output}"
+  fi
+}
+
+readonly SEEN="changes what people see"
+file_blocks "a component change with tests and build only" "${SEEN}" \
+  as_agent web/home.tsx "<p/>" $'feat: u1\n\nVerified: tests, build, review'
+file_blocks "the message lists the interface file" "web/list.tsx" \
+  as_agent web/list.tsx "<p/>" $'feat: u2\n\nVerified: tests'
+file_blocks "the message names the fix" "look at the change" \
+  as_agent web/list.tsx "<p/>" $'feat: u2\n\nVerified: tests'
+file_passes "a component change with run" \
+  as_agent web/home.tsx "<p/>" $'feat: u3\n\nVerified: tests, run'
+file_passes "a component change that says why it could not run" \
+  as_agent web/home.tsx "<div/>" $'feat: u4\n\nVerified: tests, no run (needs a physical device)'
+file_passes "a component change with none and a reason" \
+  as_agent web/home.tsx "<span/>" $'feat: u5\n\nVerified: none (copy fix seen by the owner)'
+file_blocks "deleting a component without run" "${SEEN}" \
+  as_agent web/home.tsx "" $'feat: u6\n\nVerified: tests'
+file_blocks "a stylesheet change" "${SEEN}" \
+  as_agent web/site.css "a { color: red }" $'feat: u7\n\nVerified: build'
+file_blocks "an Android layout" "${SEEN}" \
+  as_agent app/src/main/res/layout/main.xml "<LinearLayout/>" $'feat: u8\n\nVerified: build'
+file_blocks "Swift that imports SwiftUI" "${SEEN}" \
+  as_agent App/HomeView.swift "import SwiftUI" $'feat: u9\n\nVerified: tests'
+file_blocks "a path with non-ASCII characters" "首頁.tsx" \
+  as_agent 網頁/首頁.tsx "<p/>" $'feat: u10\n\nVerified: tests'
+file_passes "Swift with no UI import" \
+  as_agent App/Model.swift "import Foundation" $'feat: u11\n\nVerified: tests'
+file_passes "a component test file" \
+  as_agent web/home.test.tsx "test()" $'test: u12\n\nVerified: tests'
+file_passes "a non-interface source file" \
+  as_agent web/util.ts "export {}" $'feat: u13\n\nVerified: tests'
+file_passes "a component change made by hand" \
+  as_human web/hand.tsx "<p/>" "feat: by hand"
+file_passes "the pre-check leaves the staged files to the real commit" \
+  as_precheck web/pre.tsx "<p/>" $'feat: u14\n\nVerified: tests'
+file_blocks "a component in a folder named like a test" "${SEEN}" \
+  as_agent my.test.app/Home.tsx "<p/>" $'feat: v1\n\nVerified: tests'
+file_passes "a test folder at the root" \
+  as_agent __tests__/Home.tsx "test()" $'test: v2\n\nVerified: tests'
+file_blocks "a path that starts with a number and a colon" "1:x.swift" \
+  as_agent 1:x.swift "import SwiftUI" $'feat: v3\n\nVerified: tests'
+file_blocks "Swift with an attribute on the import" "${SEEN}" \
+  as_agent App/A.swift "@preconcurrency import SwiftUI" $'feat: v4\n\nVerified: tests'
+file_blocks "Swift with an indented import under #if" "${SEEN}" \
+  as_agent App/B.swift $'#if canImport(UIKit)\n  import UIKit\n#endif' $'feat: v5\n\nVerified: tests'
+file_blocks "Swift with an access-level, kind import" "${SEEN}" \
+  as_agent App/C.swift "public import struct SwiftUI.Color" $'feat: v6\n\nVerified: tests'
+file_passes "Swift importing a module named like UIKit" \
+  as_agent App/D.swift "import UIKitExtras" $'feat: v7\n\nVerified: tests'
+file_blocks "Kotlin with Compose UI" "${SEEN}" \
+  as_agent app/Screen.kt "import androidx.compose.material3.Text" $'feat: v8\n\nVerified: tests'
+file_passes "Kotlin with only Compose runtime" \
+  as_agent app/Vm.kt "import androidx.compose.runtime.mutableStateOf" $'feat: v9\n\nVerified: tests'
+file_blocks "Dart with Flutter widgets in double quotes" "${SEEN}" \
+  as_agent lib/page.dart 'import "package:flutter/material.dart";' $'feat: v10\n\nVerified: tests'
+file_passes "Dart with only Flutter foundation" \
+  as_agent lib/model.dart "import 'package:flutter/foundation.dart';" $'feat: v11\n\nVerified: tests'
+file_passes "add a SwiftUI view with run" \
+  as_agent App/View.swift "import SwiftUI" $'feat: v12\n\nVerified: run'
+file_blocks "dropping the SwiftUI import" "App/View.swift" \
+  as_agent App/View.swift "import Foundation" $'feat: v13\n\nVerified: tests'
+file_blocks "deleting a SwiftUI view" "App/View.swift" \
+  as_agent App/View.swift "" $'feat: v14\n\nVerified: tests'
+file_blocks "a blank no run reason" "needs its reason" \
+  as_agent web/home.tsx "<i/>" $'feat: v15\n\nVerified: tests, no run ( )'
+
+cases=$((cases + 1))
+mkdir -p many
+for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "a{}" >"many/${n}.css"; done
+git add -A
+status=0
+printf '%s\n' $'feat: v16\n\nVerified: tests' >"${WORK_DIR}/message"
+output="$(as_agent git commit -q -F "${WORK_DIR}/message" 2>&1)" || status=$?
+[[ "${status}" -ne 0 && "${output}" == *"(12)"* && "${output}" == *"and 2 more"* ]] ||
+  fail "more than ten interface files are counted and summed up" "${output}"
+git reset -q --hard
+git clean -fdq
+
+file_blocks "no run without a reason" "needs its reason" \
+  as_agent web/home.tsx "<b/>" $'feat: u15\n\nVerified: tests, no run'
+file_blocks "no run with a comma in the reason" "no comma" \
+  as_agent web/home.tsx "<b/>" $'feat: u16\n\nVerified: tests, no run (needs a device, and a SIM)'
+file_blocks "run and no run together" "both 'run' and 'no run'" \
+  as_agent web/home.tsx "<b/>" $'feat: u17\n\nVerified: run, no run (no device)'
+
+# `commit -a` and `commit <paths>` commit a temporary index; the check reads it.
+echo "<em/>" >web/home.tsx
+cases=$((cases + 1))
+status=0
+printf '%s\n' $'feat: u18\n\nVerified: tests' >"${WORK_DIR}/message"
+output="$(as_agent git commit -q -a -F "${WORK_DIR}/message" 2>&1)" || status=$?
+[[ "${status}" -ne 0 && "${output}" == *"${SEEN}"* ]] ||
+  fail "commit -a of a component change without run is blocked" "${output}"
+cases=$((cases + 1))
+status=0
+output="$(as_agent git commit -q -F "${WORK_DIR}/message" -- web/home.tsx 2>&1)" || status=$?
+[[ "${status}" -ne 0 && "${output}" == *"${SEEN}"* ]] ||
+  fail "commit <path> of a component change without run is blocked" "${output}"
+git checkout -q -- web/home.tsx
+
+cases=$((cases + 1))
+git mv web/home.tsx web/start.ts
+status=0
+output="$(as_agent git commit -q -F "${WORK_DIR}/message" 2>&1)" || status=$?
+[[ "${status}" -ne 0 && "${output}" == *"${SEEN}"* ]] ||
+  fail "renaming a component to a non-interface file without run is blocked" "${output}"
+git reset -q --hard
+
+# The first commit of a repository has no HEAD to compare with.
+cases=$((cases + 1))
+git init -q "${WORK_DIR}/fresh"
+echo "<p/>" >"${WORK_DIR}/fresh/a.tsx"
+git -C "${WORK_DIR}/fresh" add -A
+status=0
+output="$(cd "${WORK_DIR}/fresh" && as_agent git commit -q -F "${WORK_DIR}/message" 2>&1)" || status=$?
+[[ "${status}" -ne 0 && "${output}" == *"${SEEN}"* ]] ||
+  fail "a first commit with a component and no run is blocked" "${output}"
 
 # --- Other ways a commit is made ---------------------------------------------
 
