@@ -127,7 +127,8 @@ Keychain all happen and must be handled.
 `try?`, an empty catch, `runCatching {}.getOrNull()` and `.catch(() => {})`
 are allowed only where "absent" is a complete, correct answer and the failure
 needs no developer visibility: sleeps, cleanup of files nothing references,
-parses with a defined fallback, previews and test fixtures. When that is not
+parses with a defined fallback, previews and test fixtures, and analytics
+sends (analytics.md). When that is not
 self-evident, a one-line comment says why. Never use them on a write the user
 asked for, on device or session setup, on reading state the user owns, or
 where the absent value leads to a delete, clear, filter or overwrite.
