@@ -35,8 +35,16 @@ unless the prompt asks you to.
 - Implicit state machines: state held in loose flags or nullable fields that
   should be one explicit state type (Explicit State in
   `~/.ai-rules/docs/coding-principles.md`).
-- Error handling that breaks `~/.ai-rules/docs/error-handling.md`, such as a
-  silently swallowed error.
+- Error handling that breaks `~/.ai-rules/docs/error-handling.md`, missing as
+  well as wrong: a silently swallowed error, a catch that only logs an
+  unexpected failure instead of reporting a non-fatal, a failed load shown as
+  empty data, a failure the user is not told about, a retry of a
+  non-idempotent request, a user-visible failure branch with no test.
+- Tracking that breaks `~/.ai-rules/docs/analytics.md`: a user-facing feature
+  or server path added without its events or signals, an event fired before
+  the outcome is known or more than once, a free-form event name outside the
+  catalog, personal data in an event property, a new analytics SDK or vendor
+  the owner did not approve.
 - The project's own rules: read the `Review Checklist` heading in the
   project's `AGENTS.md` or `CLAUDE.md` (repo root and the changed files'
   directories) and check the diff against every line of it.

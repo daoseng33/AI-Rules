@@ -24,6 +24,7 @@ AI-Rules/
 ├── CLAUDE.md            Claude Code entry point: imports AGENTS.md and docs/RTK.md
 ├── docs/                Topic rules, read before working in their domain
 │   ├── RTK.md
+│   ├── analytics.md
 │   ├── api-keys.md
 │   ├── autonomous-execution.md
 │   ├── coding-principles.md
@@ -54,7 +55,7 @@ AI-Rules/
 | Rules Organization | The entry file is a map; topic rules live in `docs/`; write rules tool-neutrally; prune a rule when another replaces it or a check enforces it |
 | Corrections Become Checks | Turn a correction into a type, lint rule, test or hook first; prose only when it needs judgment; a bug review missed goes in the project's Review Checklist |
 | Docs Index | Each topic doc and when to read it |
-| Code Review | After any code change, review the diff and apply fixes (Claude Code: the `fable-reviewer` subagent, Fable at medium effort); read the project's `Review Checklist` first |
+| Code Review | After any code change, review the diff and apply fixes (Claude Code: the `fable-reviewer` subagent, Fable at medium effort), including implicit state machines, error handling and missing analytics; read the project's `Review Checklist` first |
 | Response Format | Finish with: what changed, files, tests, verification evidence, limitations, next task |
 | Autonomous Execution | Decide and verify yourself; hand off to a human only for decisions, human-only QA, unsafe assumptions, or a check still failing after three fix rounds (details in `docs/autonomous-execution.md`) |
 
@@ -64,6 +65,7 @@ AI-Rules/
 |---|---|---|
 | `coding-principles.md` | Planning or writing code | Think before coding, simplicity first, improving existing code with stated reasons and verification, safe value access, explicit state instead of implicit state machines, goal-driven execution, test scope and working under a Claude Code `/goal`, honest checks (never weaken a check to pass, how to treat a flaky test), strict typed languages such as Rust |
 | `error-handling.md` | Writing code that can fail | Classify errors, handle once, user-facing failures, retry, cancellation, log privacy, non-fatals, no silent swallowing, failure-path tests |
+| `analytics.md` | Building or changing a user-facing feature, flow, server endpoint or job | Each feature ships with shown/completed/failed events, a typed event catalog, events fire once after the outcome is confirmed, no personal data, consent honoured, operational signals for server paths, a fake tracker in tests, no new SDK or vendor without the owner |
 | `git-conventions.md` | Any commit | Commit prefixes; body as up to 3 `-` bullets; a `Verified:` trailer on every commit saying how it was checked, enforced by the commit hook |
 | `release-conventions.md` | Any release | Tag every release, bump the version on re-release, AI picks the SemVer bump |
 | `llm-features.md` | Writing or changing a prompt, model, its parameters, retrieval, or code that calls an LLM | Prompts and model settings as reviewed code, schema-validated output, evals as the tests of an LLM feature (fixed pass rule, a yes before a paid run), tests with a fake client, cost and latency caps, model switches as the owner's decision |

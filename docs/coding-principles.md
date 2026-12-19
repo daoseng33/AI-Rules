@@ -15,7 +15,8 @@ Before implementing:
 
 **Minimum code that solves the problem. Nothing speculative.**
 
-- No features beyond what was asked.
+- No features beyond what was asked. A user-facing feature's events are part
+  of it, not extra — see analytics.md.
 - No abstractions for single-use code.
 - No "flexibility" or "configurability" that wasn't requested.
 - No error handling for impossible scenarios. Rare is not impossible: a full

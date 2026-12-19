@@ -77,6 +77,11 @@ its domain:
   classify, propagate or handle, what the user sees, recovery, cancellation,
   log privacy, non-fatals, no silent swallowing, failure-path tests; read
   before writing or changing any code that can fail
+- [~/.ai-rules/docs/analytics.md](~/.ai-rules/docs/analytics.md) — the
+  events every user-facing feature ships with, a typed event catalog, when an
+  event fires, privacy and consent, signals for server paths, no new SDK
+  without the owner; read before building or changing a user-facing feature,
+  flow, server endpoint or background job
 - [~/.ai-rules/docs/llm-features.md](~/.ai-rules/docs/llm-features.md) —
   prompts and model settings as code, structured output, evals as the tests
   of an LLM feature, cost and latency limits, model changes; read before
@@ -106,7 +111,10 @@ Fable at medium effort; it reports and never edits). Give it the target and
 the project, not your own conclusions, and never pass it a model. Verify each
 finding, then apply the fixes yourself. Codex: review the full diff yourself.
 In the same pass, check the diff yourself for implicit state machines
-(Explicit State in `~/.ai-rules/docs/coding-principles.md`). Skip the review
+(Explicit State in `~/.ai-rules/docs/coding-principles.md`), for failure
+paths that break `~/.ai-rules/docs/error-handling.md`, and for a user-facing
+feature or server path without the events and signals in
+`~/.ai-rules/docs/analytics.md`. Skip the review
 for docs-only changes or when the user says not to review; when the user
 names another effort level, pass it as the subagent's effort instead.
 
