@@ -125,6 +125,21 @@ message ends with a well-formed `Verified:` trailer
 
 - **Who it checks.** A session whose commands carry `AI_AGENT` or
   `CLAUDECODE`. Claude Code sets both. A commit made by hand passes.
+- **A change to what people see.** When the commit adds, changes, deletes
+  or renames an interface file, the stamp must include `run`, or
+  `no run (<why>)`, or be `none (<why>)`. Interface files are `.tsx`,
+  `.jsx`, `.vue`, `.svelte`, `.astro`, `.html`, `.htm`, stylesheets, `.xib`,
+  `.storyboard` and Android `res/layout*/*.xml`, plus `.swift` that imports
+  SwiftUI, UIKit or AppKit, `.kt` that imports Compose UI, Material,
+  Foundation or Animation (not Compose Runtime alone), and `.dart` that
+  imports Flutter's material, cupertino, widgets, rendering or painting (not
+  foundation alone), in either the new or the old version of the file. Test
+  files (`*.test.*`, `*.spec.*`, `*Tests.swift`, `*Test.kt`, `*_test.dart`,
+  anything under `__tests__/` or `__snapshots__/`) are not. It reads the
+  index being committed, so `commit -a` and `commit <paths>` are checked
+  too. An amend is checked only for what it adds to the commit, and a mode
+  change (`chmod`) counts as a change. An HTML or CSS fixture that nobody
+  sees is stamped `no run (<why>)`.
 - **Tools that commit for the agent.** A script or release tool run from an
   agent session (fastlane's `commit_version_bump`, `npm version`) is checked
   like any other commit and fails halfway without a stamp. Put the trailer in
@@ -147,7 +162,9 @@ message ends with a well-formed `Verified:` trailer
 - **Switch it off in one repo:**
   `git config hook.ai-rules-verified.enabled false`.
 - **Remove it:** `git config --global --remove-section hook.ai-rules-verified`.
-- **What it does not check.** Whether the stamp is true; merge commits,
+- **What it does not check.** Whether the stamp is true (a commit
+  that only changes visible text in a `.ts` messages file is not seen as an
+  interface change); merge commits,
   rebases, cherry-picks and autosquash commits, which it lets through;
   `git revert --no-edit` and a host's squash merge, which never run it; and
   a commit an agent makes through a git MCP server or a GUI, whose process
@@ -176,7 +193,11 @@ call with commit-msg's own explanation. A malformed stamp is then caught
 before a repo's pre-commit hooks (which may run a whole test suite) start.
 
 It is not a second validator: the rules live only in `commit-msg`, which
-still runs at commit time. The pre-check never changes the command, and lets
+still runs at commit time. At plan time the index may not be the one the
+command commits (`git add x && git commit`, `commit -a`), so it sets
+`AI_RULES_PRECHECK` and commit-msg leaves the interface-file check to the
+real commit. Never set `AI_RULES_PRECHECK` yourself: it is not a way
+around the check. The pre-check never changes the command, and lets
 the call through on anything it cannot read exactly: an editor, `-F <file>`,
 `--no-edit`, `--fixup`, `--trailer`, a message with `$` or a backquote, two
 commits in one call, a `pushd` or subshell, or an error of its own. It

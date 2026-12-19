@@ -54,7 +54,8 @@ line:
 
 Allowed, comma-separated: tests (the tests covering the change passed),
 build (it compiled, type-checked or linted clean), run (the app or command
-was run and the change seen working), review (the diff was code-reviewed).
+was run and the change seen working), review (the diff was code-reviewed),
+no run (<why>) for a change to what people see that could not be run.
 If nothing was run, say why: ${TRAILER_KEY}: none (docs only)
 
 If a script or release tool wrote this message, add the line to the message
@@ -109,10 +110,131 @@ set -- ${value}
 IFS="${old_ifs}"
 set +f
 
+ran=false
+no_run=false
 for step in "$@"; do
     step="$(printf '%s' "${step}" | sed 's/^ *//; s/ *$//')"
     case "${step}" in
-        tests | build | run | review) ;;
-        *) reject "'${step}' is not one of tests, build, run, review." ;;
+        run) ran=true ;;
+        tests | build | review) ;;
+        "no run ("*")")
+            reason="${step#no run (}"
+            reason="${reason%)}"
+            if [ -z "$(printf '%s' "${reason}" | tr -d '[:space:]')" ]; then
+                reject "'no run' needs its reason: no run (<why>)."
+            fi
+            no_run=true ;;
+        "no run ("*)
+            # The comma split cut the reason, or its parenthesis was left open.
+            reject "write 'no run (<why>)' with a reason that has no comma, closed by ')'." ;;
+        "no run"*) reject "'no run' needs its reason: no run (<why>)." ;;
+        *) reject "'${step}' is not one of tests, build, run, review, no run (<why>)." ;;
     esac
 done
+if [ "${ran}" = true ] && [ "${no_run}" = true ]; then
+    reject "the '${TRAILER_KEY}:' trailer says both 'run' and 'no run'."
+fi
+
+# --- A change to what people see needs `run` ---------------------------------
+#
+# Tests and a build do not show a screen. A commit that changes an interface
+# file must have been run and looked at (`run`), or say why it could not be
+# (`no run (<why>)`). `none (<why>)` already returned above: nothing was run
+# and the reason is given.
+#
+# The Claude Code pre-check (claude-commit-precheck.py) runs this file before
+# the commit, when the index may not be the one being committed yet
+# (`git add x && git commit`, `git commit -a`, `git commit <paths>`), so it
+# sets AI_RULES_PRECHECK and leaves this part to the real commit. Nothing else
+# may set it: it is not a way around this check.
+if [ "${ran}" = true ] || [ "${no_run}" = true ] || [ -n "${AI_RULES_PRECHECK:-}" ]; then
+    exit 0
+fi
+
+# both_versions <path>: the file as it will be committed and as it is in HEAD,
+# so a commit that adds, changes, deletes or drops a UI import is seen. `:0:`
+# names stage 0 explicitly: a bare `:1:x` would read as stage 1 of `x`.
+both_versions() {
+    git cat-file -p ":0:$1" 2>/dev/null || true
+    git cat-file -p "HEAD:$1" 2>/dev/null || true
+}
+
+# is_interface_file <path>: whether a change to the file changes what people
+# see. Kept narrow on purpose: a file that matches here where running is
+# impossible would push toward a false `run`. Code shared with non-UI files
+# (.swift, .kt, .dart) counts only when it imports a UI framework's view layer.
+is_interface_file() {
+    case "${1##*/}" in
+        *.test.* | *.spec.* | *Tests.swift | *Test.kt | *_test.dart) return 1 ;;
+    esac
+    case "/$1" in
+        */__tests__/* | */__snapshots__/*) return 1 ;;
+    esac
+    case "$1" in
+        *.tsx | *.jsx | *.vue | *.svelte | *.astro | *.css | *.scss | *.sass | \
+            *.less | *.html | *.htm | *.xib | *.storyboard)
+            return 0 ;;
+        res/layout*/*.xml | */res/layout*/*.xml)
+            return 0 ;;
+        *.swift)
+            # `import SwiftUI`, also indented under `#if canImport`, with
+            # attributes (`@preconcurrency`), an access level (`public`) or a
+            # kind (`import struct SwiftUI.Color`).
+            pattern='^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]+((struct|class|enum|protocol|func|var|let|typealias)[[:space:]]+)?(SwiftUI|UIKit|AppKit)([^A-Za-z0-9_]|$)' ;;
+        *.kt)
+            # Not androidx.compose.runtime: a view model uses it for state.
+            pattern='^[[:space:]]*import[[:space:]]+androidx\.compose\.(ui|material|material3|foundation|animation)\.' ;;
+        *.dart)
+            # Not package:flutter/foundation.dart: plain models use it.
+            pattern='^[[:space:]]*import[[:space:]]+['"'"'"]package:flutter/(material|cupertino|widgets|rendering|painting)\.dart' ;;
+        *) return 1 ;;
+    esac
+    both_versions "$1" | grep -Eq "${pattern}"
+}
+
+# -z keeps a path with non-ASCII characters unquoted; GIT_INDEX_FILE, which
+# git sets for `commit -a` and `commit <paths>`, makes this the index being
+# committed. Renames are listed as a deletion and an addition. The list goes
+# through a file so a failing `git diff` is not lost in a pipeline.
+changed="$(mktemp)"
+trap 'rm -f "${changed}"' EXIT
+if ! git diff --cached --name-only --no-renames -z >"${changed}"; then
+    echo "commit-msg: could not list the staged files to check for interface changes." >&2
+    exit 2
+fi
+interface_files="$(tr '\0' '\n' <"${changed}" |
+    while IFS= read -r path; do
+        if [ -n "${path}" ] && is_interface_file "${path}"; then
+            printf '    %s\n' "${path}"
+        fi
+    done)"
+
+if [ -n "${interface_files}" ]; then
+    count="$(printf '%s\n' "${interface_files}" | grep -c '')"
+    shown="$(printf '%s\n' "${interface_files}" | head -n 10)"
+    if [ "${count}" -gt 10 ]; then
+        shown="${shown}
+    ... and $((count - 10)) more"
+    fi
+    cat >&2 <<EOF
+commit-msg: this commit changes what people see, but its '${TRAILER_KEY}:'
+trailer has no 'run'. Interface files in it (${count}):
+
+${shown}
+
+Tests and a build do not show the screen. Start the app (and whatever it
+needs: an API, a database, a simulator), look at the change, keep a
+screenshot for the summary, then add run:
+
+    ${TRAILER_KEY}: tests, build, run
+
+Only if it truly cannot run here after trying (it needs a physical device or
+a real account), say why instead, with no comma in the reason:
+
+    ${TRAILER_KEY}: tests, build, no run (needs a physical device)
+
+Write only what happened. Never skip this hook with --no-verify.
+Rules: ~/.ai-rules/docs/git-conventions.md (Verification Trailer)
+EOF
+    exit 1
+fi

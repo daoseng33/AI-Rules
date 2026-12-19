@@ -125,6 +125,17 @@ allows "two commits in one call" "git commit -m 'feat: a' && git commit -m 'feat
 allows "outside any repository" "git commit -m 'feat: x'" "${WORK_DIR}/elsewhere"
 allows "a tool that is not Bash" "git commit -m 'feat: x'" "${WORK_DIR}/repo" "Write"
 
+# The index at plan time may not be the one committed (`git add x && git
+# commit`, `commit -a`), so a staged interface file is left to commit-msg at
+# commit time.
+mkdir -p "${WORK_DIR}/repo/web"
+echo "<p/>" >"${WORK_DIR}/repo/web/home.tsx"
+git -C "${WORK_DIR}/repo" add web/home.tsx
+allows "a staged interface file with no run" \
+  $'git commit -m "$(cat <<\'EOF\'\nfeat: ui\n\nVerified: tests\nEOF\n)"'
+git -C "${WORK_DIR}/repo" reset -q
+rm -r "${WORK_DIR}/repo/web"
+
 echo theirs >"${WORK_DIR}/repo/MERGE_MSG"
 touch "${WORK_DIR}/repo/.git/MERGE_HEAD"
 allows "during a merge" "git commit -m 'Merge branch side'"
