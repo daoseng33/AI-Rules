@@ -3,7 +3,7 @@
 **Usage**: Token-optimized CLI proxy for noisy shell commands (cuts up to 90%
 of output). Use it deliberately: it must never change command behavior or hide
 details the task needs. This overrides any blanket "always prefix commands
-with `rtk`" guidance elsewhere.
+with `rtk`" guidance elsewhere. Do not assume it is installed on every machine.
 
 ## When to Use
 
@@ -17,7 +17,8 @@ with `rtk`" guidance elsewhere.
 
 - Commands that need exact raw stdout/stderr, precise exit behavior, prompts,
   binary output, or unfiltered logs — including file inspection for editing,
-  quoting, or line-specific review.
+  quoting, or line-specific review, and a diff under review: `rtk git diff`
+  and `rtk git show` drop changed lines past 100 per hunk.
 - Interactive commands, editors, pagers, shell sessions, watchers, REPLs, and
   long-running streaming logs.
 - OS-specific commands where a wrapper may alter behavior, environment, TTY
@@ -27,37 +28,14 @@ with `rtk`" guidance elsewhere.
   Studio, signing, launch services, Windows services, registry, or system
   configuration commands.
 
-When in doubt, prefer the raw command; use `rtk proxy <cmd>` when RTK must be
-involved but raw passthrough is needed. Do not assume RTK is installed on
-every machine.
+When in doubt, prefer the raw command.
 
 ## Tool Integration
 
 - Claude Code: a PreToolUse hook (`rtk hook claude` in
-  `~/.claude/settings.json`) rewrites supported commands automatically, e.g.
-  `git status` → `rtk git status` (transparent, 0 tokens overhead). It also
-  rewrites commands listed above under When to Avoid (`cat` → `rtk read`,
-  `xcodebuild` → `rtk xcodebuild`), so a plain command is not raw there: run
-  `rtk proxy <cmd>` whenever you need the unfiltered output.
-- Codex: rtk has no Codex hook; prefix commands with `rtk` yourself.
-
-## Meta Commands (always use rtk directly)
-
-```bash
-rtk gain              # Show token savings analytics
-rtk gain --history    # Show command usage history with savings
-rtk discover          # Analyze Claude Code history for missed opportunities
-rtk proxy <cmd>       # Execute raw command without filtering (for debugging)
-```
-
-## Installation Verification
-
-```bash
-rtk --version         # Should show: rtk X.Y.Z
-rtk gain              # Should work (not "command not found")
-which rtk             # Verify correct binary
-```
-
-⚠️ **Name collision**: If `rtk gain` fails, you may have reachingforthejack/rtk (Rust Type Kit) installed instead.
-
-Run `rtk --help` for the full command list.
+  `~/.claude/settings.json`) rewrites supported commands automatically, some
+  of those under When to Avoid too (`cat`, `git diff`, `xcodebuild`), so a
+  plain command is not raw there. Run `rtk proxy <cmd>` whenever you need the
+  unfiltered output. README.md (RTK) lists commands to exclude for good.
+- Codex: prefix commands with `rtk` yourself, unless `~/.codex/hooks.json`
+  registers `rtk hook codex`, which rewrites them as above.

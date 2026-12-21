@@ -18,6 +18,7 @@ so the links resolve from any project.
 
 ```
 AI-Rules/
+├── .gitattributes       Keeps the hooks and shell scripts on LF line endings
 ├── .github/workflows/   CI: runs the hook tests
 ├── AGENTS.md            Shared entry point: baseline rules + Docs Index
 ├── agents/              Claude Code subagents (fable-reviewer: the Code Review step)
@@ -123,8 +124,9 @@ rules, and are safe to re-run, including from the `~/.ai-rules` path.
 message ends with a well-formed `Verified:` trailer
 (`docs/git-conventions.md`). The message it prints gives the line to add.
 
-- **Who it checks.** A session whose commands carry `AI_AGENT` or
-  `CLAUDECODE`. Claude Code sets both. A commit made by hand passes.
+- **Who it checks.** A session whose commands carry `AI_AGENT`, `CLAUDECODE`
+  or `CODEX_THREAD_ID`. Claude Code sets the first two, Codex the third. A
+  commit made by hand passes.
 - **A change to what people see.** When the commit adds, changes, deletes
   or renames an interface file, the stamp must include `run`, or
   `no run (<why>)`, or be `none (<why>)`. Interface files are `.tsx`,
@@ -145,15 +147,11 @@ message ends with a well-formed `Verified:` trailer
   like any other commit and fails halfway without a stamp. Put the trailer in
   the message that tool writes, e.g. `Verified: none (version bump)`, or use
   the off switch below in that repo.
-- **Codex.** Whether Codex sets either marker has not been checked. To mark
-  its sessions yourself, add this to `~/.codex/config.toml` (not done by the
-  install script, and not yet tried against a Codex session):
-
-  ```toml
-  [shell_environment_policy]
-  set = { AI_AGENT = "codex" }
-  ```
-
+- **Codex.** `CODEX_THREAD_ID` comes from Codex's source (read 2026-12-22) and
+  has not been seen in a live session yet: ask Codex to run
+  `env | grep CODEX_THREAD_ID` (PowerShell: `$env:CODEX_THREAD_ID`) to confirm
+  it. A command you type yourself with `!` in Codex carries it too, so a commit
+  made that way is checked.
 - **How it is installed.** As a config-based hook in the global git config
   (`hook.ai-rules-verified.event` and `.command`), so it applies to every
   repo and each repo's own `.git/hooks` keep running beside it. This needs
@@ -169,9 +167,13 @@ message ends with a well-formed `Verified:` trailer
   `git revert --no-edit` and a host's squash merge, which never run it; and
   a commit an agent makes through a git MCP server or a GUI, whose process
   carries no marker.
-- **Windows.** `install-windows.ps1` does not install the hook, and the hook
-  is untested there. To try it, set the two keys by hand from Git Bash, with
-  the same command `install-macos.sh` writes:
+- **Windows.** `install-windows.ps1` does not install the hook yet; CI runs its
+  tests there. To try it, first check that `hooks/commit-msg` has LF line
+  endings (`git ls-files --eol hooks` says `w/lf`): with CRLF it fails on every
+  commit, also one made by hand. `.gitattributes` keeps new checkouts on LF; to
+  convert an older clone, delete the `hooks` folder and run
+  `git checkout -- hooks`. Then set the two keys by hand from Git Bash, with the
+  same command `install-macos.sh` writes:
 
   ```bash
   git config --global hook.ai-rules-verified.event commit-msg
@@ -180,7 +182,7 @@ message ends with a well-formed `Verified:` trailer
 
 Run its tests with `hooks/tests/commit-msg-test.sh`. They install the hook
 into a throwaway `HOME` and never touch the real git config. CI runs them on
-every pull request and on `main`, on macOS and Ubuntu
+every pull request and on `main`, on macOS, Ubuntu and Windows
 (`.github/workflows/hook-tests.yml`).
 
 ### Claude Code commit pre-check
@@ -221,8 +223,27 @@ hook:
 }
 ```
 
+It does nothing on Windows, where Python cannot start `commit-msg` directly.
+
 Run its tests with `hooks/tests/claude-commit-precheck-test.sh` (CI runs them
-beside the commit-msg suite).
+beside the commit-msg suite, except on Windows).
+
+## RTK
+
+`docs/RTK.md` tells agents when to use rtk. rtk's own hook rewrites commands
+whatever the rules say, so list the ones that must always stay raw in rtk's
+config file:
+
+- macOS: `~/Library/Application Support/rtk/config.toml`
+- Windows: `%APPDATA%\rtk\config.toml`
+
+```toml
+[hooks]
+exclude_commands = ["xcodebuild", "git diff", "git show"]
+```
+
+On macOS, do not run `rtk init -g --codex`: it adds a line to
+`~/.codex/AGENTS.md`, which is a symlink to this repo's `AGENTS.md`.
 
 ## Update
 
