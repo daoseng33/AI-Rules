@@ -37,7 +37,7 @@ run_precheck() {
   event="$(python3 -c 'import json, sys; print(json.dumps({"tool_name": sys.argv[3], "cwd": sys.argv[1], "tool_input": {"command": sys.argv[2]}}))' \
     "$1" "$2" "${3:-Bash}")"
   status=0
-  output="$(printf '%s' "${event}" | env -u CLAUDECODE -u AI_AGENT "${PRECHECK}" 2>/dev/null)" || status=$?
+  output="$(printf '%s' "${event}" | env -u CLAUDECODE -u AI_AGENT -u CODEX_THREAD_ID "${PRECHECK}" 2>/dev/null)" || status=$?
 }
 
 denies() {
