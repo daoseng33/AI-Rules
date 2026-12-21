@@ -1,0 +1,4 @@
+# Git for Windows can check text files out with CRLF line endings. sh fails on
+# the first line of such a hook, which would block every commit on the machine.
+hooks/** text eol=lf
+*.sh text eol=lf
