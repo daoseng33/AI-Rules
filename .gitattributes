@@ -1,4 +1,5 @@
-# Git for Windows can check text files out with CRLF line endings. sh fails on
-# the first line of such a hook, which would block every commit on the machine.
+# Git for Windows can check text files out with CRLF line endings. Its own sh
+# accepts them, but under WSL or Linux such a hook does not start, which would
+# block every commit there.
 hooks/** text eol=lf
 *.sh text eol=lf

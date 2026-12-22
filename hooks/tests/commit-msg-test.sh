@@ -228,8 +228,9 @@ file_blocks "a component in a folder named like a test" "${SEEN}" \
   as_agent my.test.app/Home.tsx "<p/>" $'feat: v1\n\nVerified: tests'
 file_passes "a test folder at the root" \
   as_agent __tests__/Home.tsx "test()" $'test: v2\n\nVerified: tests'
-# Windows allows no colon in a file name.
-if [[ "${OSTYPE}" != msys* ]]; then
+# Git Bash stores another character for the colon, so Git sees a different path.
+# Its OSTYPE is cygwin from Git for Windows 2.54 on, and msys before.
+if [[ "${OSTYPE}" != msys* && "${OSTYPE}" != cygwin* ]]; then
   file_blocks "a path that starts with a number and a colon" "1:x.swift" \
     as_agent 1:x.swift "import SwiftUI" $'feat: v3\n\nVerified: tests'
 fi
@@ -370,7 +371,8 @@ git config --unset "hook.${HOOK_NAME}.enabled"
 
 # --- A clone with no hook file -----------------------------------------------
 
-rm "${HOME}/.ai-rules"
+# Git Bash's `ln -s` may have made a copy, which is a directory, not a link.
+rm -rf "${HOME}/.ai-rules"
 mkdir "${HOME}/.ai-rules"
 passes "a missing hook file lets the commit through" as_agent "feat: r"
 cases=$((cases + 1))

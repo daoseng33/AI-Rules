@@ -168,17 +168,18 @@ message ends with a well-formed `Verified:` trailer
   a commit an agent makes through a git MCP server or a GUI, whose process
   carries no marker.
 - **Windows.** `install-windows.ps1` does not install the hook yet; CI runs its
-  tests there. To try it, first check that `hooks/commit-msg` has LF line
-  endings (`git ls-files --eol hooks` says `w/lf`): with CRLF it fails on every
-  commit, also one made by hand. `.gitattributes` keeps new checkouts on LF; to
-  convert an older clone, delete the `hooks` folder and run
-  `git checkout -- hooks`. Then set the two keys by hand from Git Bash, with the
-  same command `install-macos.sh` writes:
+  tests there. To try it, set the two keys by hand from Git Bash, with the same
+  command `install-macos.sh` writes:
 
   ```bash
   git config --global hook.ai-rules-verified.event commit-msg
   git config --global hook.ai-rules-verified.command 'h="$HOME/.ai-rules/hooks/commit-msg"; [ -x "$h" ] || { echo "ai-rules: $h is missing or not executable; the Verified: trailer is not checked" >&2; exit 0; }; "$h"'
   ```
+
+  `.gitattributes` keeps the hook on LF line endings in new checkouts. A clone
+  made before it may still have CRLF, which Git Bash accepts but WSL does not.
+  To convert it, with nothing uncommitted in `hooks`, delete that folder and
+  run `git checkout -- hooks`.
 
 Run its tests with `hooks/tests/commit-msg-test.sh`. They install the hook
 into a throwaway `HOME` and never touch the real git config. CI runs them on
@@ -239,11 +240,15 @@ config file:
 
 ```toml
 [hooks]
-exclude_commands = ["xcodebuild", "git diff", "git show"]
+exclude_commands = ["xcodebuild", '^git (.* )?(diff|show)\b']
 ```
 
-On macOS, do not run `rtk init -g --codex`: it adds a line to
-`~/.codex/AGENTS.md`, which is a symlink to this repo's `AGENTS.md`.
+An entry that starts with `^` is a regex. A plain `"git diff"` would miss
+`git -C <dir> diff` and `git --no-pager diff`.
+
+On macOS, do not run `rtk init -g` or `rtk init -g --codex`: they add a line to
+`~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`, which are symlinks to this repo's
+files. For the Claude Code hook alone, use `rtk init -g --hook-only`.
 
 ## Update
 

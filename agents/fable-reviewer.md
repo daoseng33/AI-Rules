@@ -28,8 +28,9 @@ change is everything that is not yet on the base branch:
    the default branch itself. With no remote base, review only part 1.
 
 Read the diff raw. Where rtk is installed, its hook turns a plain `git diff` or
-`git show` into a condensed one that drops changed lines past 100 per hunk, so
-run `rtk proxy git diff ...` and `rtk proxy git show ...` there.
+`git show` into a condensed one that drops changed lines past 100 per hunk and
+everything past about 500 lines in total, so run `rtk proxy git diff ...` and
+`rtk proxy git show ...` there.
 
 Read the surrounding code, not only the hunks: callers, callees, types and
 tests that the change touches. Run only read-only commands (`git diff`,

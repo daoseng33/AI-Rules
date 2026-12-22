@@ -18,7 +18,8 @@ with `rtk`" guidance elsewhere. Do not assume it is installed on every machine.
 - Commands that need exact raw stdout/stderr, precise exit behavior, prompts,
   binary output, or unfiltered logs — including file inspection for editing,
   quoting, or line-specific review, and a diff under review: `rtk git diff`
-  and `rtk git show` drop changed lines past 100 per hunk.
+  and `rtk git show` drop changed lines past 100 per hunk and everything past
+  about 500 lines in total.
 - Interactive commands, editors, pagers, shell sessions, watchers, REPLs, and
   long-running streaming logs.
 - OS-specific commands where a wrapper may alter behavior, environment, TTY
@@ -36,6 +37,7 @@ When in doubt, prefer the raw command.
   `~/.claude/settings.json`) rewrites supported commands automatically, some
   of those under When to Avoid too (`cat`, `git diff`, `xcodebuild`), so a
   plain command is not raw there. Run `rtk proxy <cmd>` whenever you need the
-  unfiltered output. README.md (RTK) lists commands to exclude for good.
+  unfiltered output. The RTK section of `~/.ai-rules/README.md` lists commands
+  to exclude for good.
 - Codex: prefix commands with `rtk` yourself, unless `~/.codex/hooks.json`
-  registers `rtk hook codex`, which rewrites them as above.
+  registers `rtk hook codex` (rtk 0.50 or later), which rewrites them as above.
