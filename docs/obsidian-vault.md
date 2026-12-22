@@ -73,6 +73,8 @@ so the history lives only on the machine where it was created.
   and the agent's stay in separate commits.
 - After writing, commit exactly the files you added or changed, with a
   message that says what was written.
+- End both messages with `Verified: none (vault notes)`, after a blank line;
+  the commit hook rejects an agent's commit without a stamp.
 - Never add a remote to the vault or push it; it holds private notes.
 - Never rewrite its history (no amend, rebase or `reset --hard`). To undo an
   automated write, use `git revert` or `git restore` on the affected paths

@@ -27,5 +27,7 @@ changes since the last release:
 - **minor**: new features or behavior changes, backward compatible.
 - **major**: breaking changes or major overhauls.
 
-State the chosen version and the reasoning before releasing, then proceed.
+The owner's request to release is the yes for that release; without one, ask
+before submitting or publishing anything. State the chosen version and the
+reasoning before releasing, then proceed.
 When uncertain between two bumps, pick the smaller one and say why.

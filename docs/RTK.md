@@ -33,11 +33,11 @@ When in doubt, prefer the raw command.
 
 ## Tool Integration
 
-- Claude Code: a PreToolUse hook (`rtk hook claude` in
-  `~/.claude/settings.json`) rewrites supported commands automatically, some
-  of those under When to Avoid too (`cat`, `git diff`, `xcodebuild`), so a
-  plain command is not raw there. Run `rtk proxy <cmd>` whenever you need the
-  unfiltered output. The RTK section of `~/.ai-rules/README.md` lists commands
-  to exclude for good.
+- Claude Code: where `~/.claude/settings.json` registers `rtk hook claude` as a
+  PreToolUse hook, it rewrites supported commands automatically, some of those
+  under When to Avoid too (`cat`, `git diff`, `xcodebuild`), so a plain command
+  is not raw there. Run `rtk proxy <cmd>` whenever you need the unfiltered
+  output. The RTK section of `~/.ai-rules/README.md` lists commands to exclude
+  for good. Where it is not registered, prefix commands with `rtk` yourself.
 - Codex: prefix commands with `rtk` yourself, unless `~/.codex/hooks.json`
   registers `rtk hook codex` (rtk 0.50 or later), which rewrites them as above.

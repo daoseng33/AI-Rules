@@ -18,7 +18,8 @@ HOOK_NAME="ai-rules-verified"
 # Kept literal: the shell that runs the hook expands $HOME, and Git appends
 # the hook's arguments to the last command. A clone with no runnable hook
 # file (an older checkout, a lost execute bit) warns and lets the commit
-# through, so it can never block every repo on the machine.
+# through, so it can never block every repo on the machine. Keep it the same
+# as $HookCommand in install-windows.ps1.
 # shellcheck disable=SC2016
 HOOK_COMMAND='h="$HOME/.ai-rules/hooks/commit-msg"; [ -x "$h" ] || { echo "ai-rules: $h is missing or not executable; the Verified: trailer is not checked" >&2; exit 0; }; "$h"'
 
@@ -73,8 +74,10 @@ fi
 if ! command -v git >/dev/null 2>&1; then
   echo "Warning: git was not found; the commit hook was not installed." >&2
 else
-  git config --global "hook.${HOOK_NAME}.event" commit-msg
+  # The command goes first: Git stops with an error on a hook that has an
+  # event but no command.
   git config --global "hook.${HOOK_NAME}.command" "${HOOK_COMMAND}"
+  git config --global "hook.${HOOK_NAME}.event" commit-msg
   echo "Installed the commit-msg hook (git config --global hook.${HOOK_NAME}.*)"
   # Git runs config-based hooks from 2.54 on; an older Git ignores the keys.
   if ! git -C "${REPO_DIR}" -c hook.probe.event=commit-msg -c hook.probe.command=true \

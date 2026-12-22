@@ -19,7 +19,7 @@ so the links resolve from any project.
 ```
 AI-Rules/
 ├── .gitattributes       Keeps the hooks and shell scripts on LF line endings
-├── .github/workflows/   CI: runs the hook tests
+├── .github/workflows/   CI: runs the hook and Windows install tests
 ├── AGENTS.md            Shared entry point: baseline rules + Docs Index
 ├── agents/              Claude Code subagents (fable-reviewer: the Code Review step)
 ├── CLAUDE.md            Claude Code entry point: imports AGENTS.md and docs/RTK.md
@@ -43,7 +43,8 @@ AI-Rules/
 └── scripts/
     ├── get-secret.ps1
     ├── install-macos.sh
-    └── install-windows.ps1
+    ├── install-windows.ps1
+    └── tests/           Test suite of install-windows.ps1
 ```
 
 ## What the Rules Cover
@@ -112,6 +113,9 @@ File symlinks need admin rights on Windows, so the script instead:
 - copies `AGENTS.md` to `~/.codex/AGENTS.md`,
 - copies each file in `agents/` to `~/.claude/agents/`.
 
+It writes the same two keys to the global git config as the macOS script, for
+the [commit hook](#commit-hook).
+
 Both scripts back up an existing file or directory as `<name>.bak.<timestamp>`
 before replacing it (an existing link is replaced and its old target printed),
 restore the previous state if a step fails, honor `CLAUDE_CONFIG_DIR` and
@@ -147,16 +151,18 @@ message ends with a well-formed `Verified:` trailer
   like any other commit and fails halfway without a stamp. Put the trailer in
   the message that tool writes, e.g. `Verified: none (version bump)`, or use
   the off switch below in that repo.
-- **Codex.** `CODEX_THREAD_ID` comes from Codex's source (read 2026-12-22) and
-  has not been seen in a live session yet: ask Codex to run
-  `env | grep CODEX_THREAD_ID` (PowerShell: `$env:CODEX_THREAD_ID`) to confirm
-  it. A command you type yourself with `!` in Codex carries it too, so a commit
-  made that way is checked.
+- **Codex.** `CODEX_THREAD_ID` is set in Codex's source (read 2026-12-22) and
+  was in the environment of every command in the spawn log of a Codex desktop
+  app (0.140, Windows). Nobody has watched the hook reject a commit inside
+  Codex yet; where it does not, ask Codex to run
+  `env | grep CODEX_THREAD_ID` (PowerShell: `$env:CODEX_THREAD_ID`). A command
+  you type yourself with `!` in Codex carries it too, so a commit made that way
+  is checked.
 - **How it is installed.** As a config-based hook in the global git config
   (`hook.ai-rules-verified.event` and `.command`), so it applies to every
   repo and each repo's own `.git/hooks` keep running beside it. This needs
-  Git 2.54 or later; an older Git ignores the keys, and the install script
-  warns.
+  Git 2.54 or later; an older Git ignores the keys, and the install scripts
+  warn.
 - **Switch it off in one repo:**
   `git config hook.ai-rules-verified.enabled false`.
 - **Remove it:** `git config --global --remove-section hook.ai-rules-verified`.
@@ -167,24 +173,21 @@ message ends with a well-formed `Verified:` trailer
   `git revert --no-edit` and a host's squash merge, which never run it; and
   a commit an agent makes through a git MCP server or a GUI, whose process
   carries no marker.
-- **Windows.** `install-windows.ps1` does not install the hook yet; CI runs its
-  tests there. To try it, set the two keys by hand from Git Bash, with the same
-  command `install-macos.sh` writes:
-
-  ```bash
-  git config --global hook.ai-rules-verified.event commit-msg
-  git config --global hook.ai-rules-verified.command 'h="$HOME/.ai-rules/hooks/commit-msg"; [ -x "$h" ] || { echo "ai-rules: $h is missing or not executable; the Verified: trailer is not checked" >&2; exit 0; }; "$h"'
-  ```
-
+- **Windows.** Git runs the hook with its own `sh`, also for a commit made from
+  PowerShell. That `sh` looks for `~/.ai-rules` in Git's home directory; when
+  `HOME` points somewhere else, the install script warns and the hook lets
+  commits through.
   `.gitattributes` keeps the hook on LF line endings in new checkouts. A clone
   made before it may still have CRLF, which Git Bash accepts but WSL does not.
   To convert it, with nothing uncommitted in `hooks`, delete that folder and
   run `git checkout -- hooks`.
 
-Run its tests with `hooks/tests/commit-msg-test.sh`. They install the hook
-into a throwaway `HOME` and never touch the real git config. CI runs them on
-every pull request and on `main`, on macOS, Ubuntu and Windows
-(`.github/workflows/hook-tests.yml`).
+Run its tests with `hooks/tests/commit-msg-test.sh` (Windows: from Git Bash).
+They install the hook into a throwaway `HOME` and never touch the real git
+config. `scripts/tests/install-windows-test.sh` does the same for
+`install-windows.ps1`, under Windows PowerShell 5.1 and PowerShell 7. CI runs
+both on every pull request and on `main`, the first on macOS, Ubuntu and
+Windows, the second on Windows (`.github/workflows/hook-tests.yml`).
 
 ### Claude Code commit pre-check
 
@@ -224,7 +227,10 @@ hook:
 }
 ```
 
-It does nothing on Windows, where Python cannot start `commit-msg` directly.
+Do not register it on Windows. Python cannot start `commit-msg` directly there,
+so it would check nothing, and where `python3` is only the Microsoft Store
+placeholder, every Bash call would report a hook error. The commit hook itself
+still checks the message at commit time.
 
 Run its tests with `hooks/tests/claude-commit-precheck-test.sh` (CI runs them
 beside the commit-msg suite, except on Windows).
@@ -254,13 +260,14 @@ files. For the Claude Code hook alone, use `rtk init -g --hook-only`.
 
 - macOS: `git -C ~/.ai-rules pull`.
 - Windows: `git -C ~/.ai-rules pull`, then re-run
-  `~/.ai-rules/scripts/install-windows.ps1` (Codex uses a copy).
+  `~/.ai-rules/scripts/install-windows.ps1` (Codex and the Claude Code
+  subagents use copies).
 - A machine set up before `~/.ai-rules` existed (only `~/.claude/CLAUDE.md`
   linked to the clone) must run its install script once after pulling.
   Without `~/.ai-rules`, Claude Code's imports load nothing and it runs with no
   global rules.
-- A macOS machine set up before the commit hook existed must run
-  `install-macos.sh` once after pulling; until then no commit is checked.
+- A machine set up before its install script installed the commit hook must
+  run that script once after pulling; until then no commit is checked.
 
 ## Verify
 

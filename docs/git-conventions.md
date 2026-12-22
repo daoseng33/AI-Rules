@@ -51,6 +51,9 @@ with no blank line between them; the hook rejects it anywhere else.
 The hook checks that a stamp is there, not that it is true, and some commits
 never reach it. Those are yours to get right:
 
+- On a machine where the hook does not run (Git older than 2.54, an install
+  script not re-run since it was added, or Git's home directory without
+  `~/.ai-rules`), nothing rejects a missing stamp. The commit still needs one.
 - Write only what happened for this change. A false stamp defeats the query
   below as surely as a missing one.
 - A cherry-pick is not checked: it copies a commit as it stands.

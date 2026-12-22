@@ -35,7 +35,7 @@ COMMIT_MSG_HOOK = Path(__file__).resolve().parent / "commit-msg"
 # (2: bad call, 128: not a repository) is not a verdict on the message.
 REJECTED = 1
 HOOK_TIMEOUT_SECONDS = 10
-# The commit-msg hook's name in git config (scripts/install-macos.sh).
+# The commit-msg hook's name in git config (written by the install scripts).
 HOOK_NAME = "ai-rules-verified"
 PLACEHOLDER = "__AI_RULES_HEREDOC_{}__"
 STDIN_PLACEHOLDER = "__AI_RULES_STDIN_{}__"
