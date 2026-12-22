@@ -11,14 +11,21 @@ permissions:
 jobs:
   commit-msg:
     name: commit-msg (${{ matrix.os }})
-    # macOS is where the hook is installed; Ubuntu runs it under dash as /bin/sh.
+    # macOS is where the hook is installed; Ubuntu runs it under dash as
+    # /bin/sh; Windows runs it under the sh of Git for Windows.
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        os: [macos-latest, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     # The suite takes seconds; a run that waits on input must not sit for hours.
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Git Bash's `ln -s` copies the target unless told to make a real symlink.
+      MSYS: winsymlinks:nativestrict
     steps:
       - uses: actions/checkout@v5
       # The suite needs config-based hooks (Git 2.54 or later) and says so
@@ -27,5 +34,8 @@ jobs:
         run: git --version
       - name: Run the commit-msg hook tests
         run: hooks/tests/commit-msg-test.sh
+      # Windows cannot start commit-msg from Python (it has no shebang support),
+      # so the pre-check lets every call through there.
       - name: Run the Claude Code commit pre-check tests
+        if: runner.os != 'Windows'
         run: hooks/tests/claude-commit-precheck-test.sh

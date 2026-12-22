@@ -38,9 +38,10 @@ fail() {
 # The session running this suite may itself be an agent session, so every case
 # sets or clears the markers explicitly.
 as_agent() { env -u AI_RULES_PRECHECK AI_AGENT="test-agent" CLAUDECODE="1" "$@"; }
-as_human() { env -u AI_AGENT -u CLAUDECODE "$@"; }
-with_only_ai_agent() { env -u CLAUDECODE AI_AGENT="test-agent" "$@"; }
-with_only_claudecode() { env -u AI_AGENT CLAUDECODE="1" "$@"; }
+as_human() { env -u AI_AGENT -u CLAUDECODE -u CODEX_THREAD_ID "$@"; }
+with_only_ai_agent() { as_human env AI_AGENT="test-agent" "$@"; }
+with_only_claudecode() { as_human env CLAUDECODE="1" "$@"; }
+with_only_codex() { as_human env CODEX_THREAD_ID="test-thread" "$@"; }
 # How hooks/claude-commit-precheck.py runs commit-msg before the commit.
 as_precheck() { env AI_AGENT="test-agent" CLAUDECODE="1" AI_RULES_PRECHECK="1" "$@"; }
 
@@ -114,6 +115,8 @@ blocks "an agent commit with no stamp" "has no 'Verified:' trailer" as_agent "fe
 blocks "the message names the line to add" "Verified: tests, run" as_agent "feat: no stamp"
 blocks "AI_AGENT alone marks an agent session" "has no 'Verified:' trailer" with_only_ai_agent "feat: no stamp"
 blocks "CLAUDECODE alone marks an agent session" "has no 'Verified:' trailer" with_only_claudecode "feat: no stamp"
+blocks "CODEX_THREAD_ID alone marks an agent session" "has no 'Verified:' trailer" with_only_codex "feat: no stamp"
+passes "a stamped Codex commit" with_only_codex $'feat: from codex\n\nVerified: tests'
 
 # --- Stamps that pass --------------------------------------------------------
 
@@ -225,8 +228,12 @@ file_blocks "a component in a folder named like a test" "${SEEN}" \
   as_agent my.test.app/Home.tsx "<p/>" $'feat: v1\n\nVerified: tests'
 file_passes "a test folder at the root" \
   as_agent __tests__/Home.tsx "test()" $'test: v2\n\nVerified: tests'
-file_blocks "a path that starts with a number and a colon" "1:x.swift" \
-  as_agent 1:x.swift "import SwiftUI" $'feat: v3\n\nVerified: tests'
+# Git Bash stores another character for the colon, so Git sees a different path.
+# Its OSTYPE is cygwin from Git for Windows 2.54 on, and msys before.
+if [[ "${OSTYPE}" != msys* && "${OSTYPE}" != cygwin* ]]; then
+  file_blocks "a path that starts with a number and a colon" "1:x.swift" \
+    as_agent 1:x.swift "import SwiftUI" $'feat: v3\n\nVerified: tests'
+fi
 file_blocks "Swift with an attribute on the import" "${SEEN}" \
   as_agent App/A.swift "@preconcurrency import SwiftUI" $'feat: v4\n\nVerified: tests'
 file_blocks "Swift with an indented import under #if" "${SEEN}" \
@@ -364,7 +371,8 @@ git config --unset "hook.${HOOK_NAME}.enabled"
 
 # --- A clone with no hook file -----------------------------------------------
 
-rm "${HOME}/.ai-rules"
+# Git Bash's `ln -s` may have made a copy, which is a directory, not a link.
+rm -rf "${HOME}/.ai-rules"
 mkdir "${HOME}/.ai-rules"
 passes "a missing hook file lets the commit through" as_agent "feat: r"
 cases=$((cases + 1))
