@@ -3,6 +3,7 @@
 # - Claude Code: ~/.claude/CLAUDE.md is a one-line import of ~/.ai-rules/CLAUDE.md.
 # - Codex: ~/.codex/AGENTS.md is a copy, because Codex cannot import files and
 #   file symlinks need admin rights. Re-run this script after every `git pull`.
+# - Git: two global config keys that run hooks/commit-msg in every repo.
 $ErrorActionPreference = "Stop"
 
 # Returns the absolute path a link points to. Windows PowerShell can report a
@@ -28,6 +29,11 @@ $ClaudeImport = "@~/.ai-rules/CLAUDE.md"
 # Windows PowerShell 5.1 writes a BOM with -Encoding utf8, which would hide the
 # leading "@" of the import from Claude Code.
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
+# The commit hook's name in the global git config (`hook.<name>.*`), and the
+# command Git's own sh runs for it. Both must match scripts/install-macos.sh,
+# which explains them; scripts/tests/install-windows-test.sh compares the two.
+$HookName = "ai-rules-verified"
+$HookCommand = 'h="$HOME/.ai-rules/hooks/commit-msg"; [ -x "$h" ] || { echo "ai-rules: $h is missing or not executable; the Verified: trailer is not checked" >&2; exit 0; }; "$h"'
 
 # Moves an existing path aside and returns the backup path, or $null if there
 # was nothing to back up.
@@ -88,6 +94,33 @@ function Set-Junction([string]$Link, [string]$Target) {
     }
 }
 
+# Writes one key of the commit hook to the global git config and reads it back:
+# Windows PowerShell can cut a value at an inner double quote while git still
+# reports success.
+function Set-HookConfig([string]$Name, [string]$Value) {
+    $Key = "hook.$HookName.$Name"
+    # Windows PowerShell always passes arguments the legacy way, where an inner
+    # double quote needs a backslash. Ask PowerShell 7 for the same.
+    $PSNativeCommandArgumentPassing = "Legacy"
+    git config --global $Key $Value.Replace('"', '\"')
+    if ($LASTEXITCODE -ne 0) { throw "git config --global $Key failed with exit code $LASTEXITCODE" }
+    $Stored = git config --global --get $Key
+    if ($Stored -cne $Value) {
+        # A damaged command would block every commit on the machine, so leave no
+        # hook at all. (Writing the old value back could damage it the same way.)
+        git config --global --remove-section "hook.$HookName"
+        throw "git config --global $Key was stored as '$Stored' instead of '$Value'; the commit hook was removed."
+    }
+}
+
+# Whether this Git runs config-based hooks (2.54 or later).
+function Test-ConfigHook {
+    # Under "Stop", Windows PowerShell turns redirected stderr into an exception.
+    $ErrorActionPreference = "Continue"
+    git -C $RepoDir -c hook.probe.event=commit-msg -c hook.probe.command=true hook list commit-msg 2>$null | Out-Null
+    return $LASTEXITCODE -eq 0
+}
+
 # 1. ~/.ai-rules -> this clone
 Set-Junction $RulesLink $RepoDir
 
@@ -129,4 +162,25 @@ Write-Host "Installed $CodexAgents (a copy: re-run this script after git pull)"
 
 if (Test-Path -LiteralPath (Join-Path $CodexDir "AGENTS.override.md")) {
     Write-Warning "$CodexDir\AGENTS.override.md exists; Codex reads it instead of AGENTS.md."
+}
+
+# 4. Commit hook: checks the `Verified:` trailer (docs/git-conventions.md) on
+# commits made from an agent session, in every repo on this machine. Setting
+# the same keys again replaces them, so re-running adds no duplicate.
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    Write-Warning "git was not found; the commit hook was not installed."
+} else {
+    # The command goes first: Git stops with an error on a hook that has an
+    # event but no command.
+    Set-HookConfig "command" $HookCommand
+    Set-HookConfig "event" "commit-msg"
+    Write-Host "Installed the commit-msg hook (git config --global hook.$HookName.*)"
+    if (-not (Test-ConfigHook)) {
+        Write-Warning "$(git --version) does not run config-based hooks (needs 2.54 or later); the Verified: trailer is not checked until Git is updated."
+    }
+    # Git takes its home from HOME or HOMEDRIVE and HOMEPATH before USERPROFILE.
+    git -c "alias.ai-rules-probe=!test -x ~/.ai-rules/hooks/commit-msg" ai-rules-probe
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "Git's home directory has no runnable .ai-rules/hooks/commit-msg (is HOME set to something other than ${env:USERPROFILE}?); the Verified: trailer is not checked."
+    }
 }

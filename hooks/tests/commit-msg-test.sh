@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests hooks/commit-msg through real `git commit`, with the hook installed by
-# scripts/install-macos.sh into a throwaway HOME. Nothing outside the temp
+# this system's install script into a throwaway HOME. Nothing outside the temp
 # directory is read or written: not the real ~/.gitconfig, ~/.claude or
 # ~/.codex.
 #
@@ -98,8 +98,20 @@ if ! git -c hook.probe.event=commit-msg -c hook.probe.command=true \
   exit 1
 fi
 
-"${REPO_DIR}/scripts/install-macos.sh" >/dev/null
-"${REPO_DIR}/scripts/install-macos.sh" >/dev/null
+# Git Bash's OSTYPE is cygwin from Git for Windows 2.54 on, and msys before.
+on_windows() { [[ "${OSTYPE}" == msys* || "${OSTYPE}" == cygwin* ]]; }
+
+install() {
+  if on_windows; then
+    USERPROFILE="$(cygpath -w "${HOME}")" powershell.exe -NoProfile -ExecutionPolicy Bypass \
+      -File "$(cygpath -w "${REPO_DIR}/scripts/install-windows.ps1")"
+  else
+    "${REPO_DIR}/scripts/install-macos.sh"
+  fi
+}
+
+install >/dev/null
+install >/dev/null
 check "installing twice leaves one event entry" \
   test "$(git config --global --get-all "hook.${HOOK_NAME}.event")" = "commit-msg"
 check "the installed hook is executable" test -x "${HOME}/.ai-rules/hooks/commit-msg"
@@ -229,8 +241,7 @@ file_blocks "a component in a folder named like a test" "${SEEN}" \
 file_passes "a test folder at the root" \
   as_agent __tests__/Home.tsx "test()" $'test: v2\n\nVerified: tests'
 # Git Bash stores another character for the colon, so Git sees a different path.
-# Its OSTYPE is cygwin from Git for Windows 2.54 on, and msys before.
-if [[ "${OSTYPE}" != msys* && "${OSTYPE}" != cygwin* ]]; then
+if ! on_windows; then
   file_blocks "a path that starts with a number and a colon" "1:x.swift" \
     as_agent 1:x.swift "import SwiftUI" $'feat: v3\n\nVerified: tests'
 fi
@@ -371,8 +382,8 @@ git config --unset "hook.${HOOK_NAME}.enabled"
 
 # --- A clone with no hook file -----------------------------------------------
 
-# Git Bash's `ln -s` may have made a copy, which is a directory, not a link.
-rm -rf "${HOME}/.ai-rules"
+# A link to the clone (a junction on Windows): `rm` removes the link itself.
+rm "${HOME}/.ai-rules"
 mkdir "${HOME}/.ai-rules"
 passes "a missing hook file lets the commit through" as_agent "feat: r"
 cases=$((cases + 1))
